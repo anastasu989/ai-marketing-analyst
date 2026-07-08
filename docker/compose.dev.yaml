@@ -1,0 +1,95 @@
+# Local development environment.
+# Brings up all four app process types plus Postgres, Redis and MinIO.
+# In S1 the app processes do not yet use the backing services; they are provided
+# so the full environment is ready for S2+.
+
+x-app-build: &app-build
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+    args:
+      INSTALL_DEV: "0"
+  env_file:
+    - ../.env
+  environment:
+    APP_ENV: dev
+    DATABASE_URL: postgresql+psycopg://app:app@postgres:5432/app
+    REDIS_URL: redis://redis:6379/0
+    OBJECT_STORAGE_ENDPOINT: http://minio:9000
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *app-build
+    command: ["api"]
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *app-build
+    command: ["worker"]
+
+  scheduler:
+    <<: *app-build
+    command: ["scheduler"]
+
+  telegram:
+    <<: *app-build
+    command: ["telegram"]
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

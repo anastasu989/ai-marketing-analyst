@@ -1,0 +1,129 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-marketing-analyst"
+version = "0.1.0"
+description = "AI Marketing Analyst — intelligent Telegram-based marketing analytics (S1 scaffold)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.4",
+    "mypy>=1.10",
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
+    "import-linter>=2.0",
+    "httpx>=0.27",
+    "pre-commit>=3.7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app"]
+
+# ---------------------------------------------------------------------------
+# Ruff (lint + format)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+# ---------------------------------------------------------------------------
+# mypy (static types)
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["app"]
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+show_error_codes = true
+
+# ---------------------------------------------------------------------------
+# pytest + coverage
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra -q --cov=app --cov-report=term-missing"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/app"]
+
+[tool.coverage.report]
+show_missing = true
+# S1 is scaffold-only; the meaningful gate on critical packages is enforced from S2.
+fail_under = 0
+
+# ---------------------------------------------------------------------------
+# import-linter — architectural boundaries (TD-01 §1.6)
+# ---------------------------------------------------------------------------
+[tool.importlinter]
+root_package = "app"
+
+# Direction of dependencies: a higher layer may import a lower one, never the reverse.
+# (S1: packages are empty, so contracts pass trivially; they become active as code lands.)
+[[tool.importlinter.contracts]]
+name = "Layered architecture (delivery -> ai -> tools -> analytics -> canonical -> landing -> connectors)"
+type = "layers"
+layers = [
+    "app.api",
+    "app.telegram",
+    "app.scheduler",
+    "app.reports",
+    "app.ai",
+    "app.tools",
+    "app.analytics",
+    "app.canonical",
+    "app.landing",
+    "app.connectors",
+]
+
+[[tool.importlinter.contracts]]
+name = "AI accesses data ONLY via the tools layer (never canonical/marts/landing/connectors directly)"
+type = "forbidden"
+source_modules = ["app.ai"]
+forbidden_modules = [
+    "app.canonical",
+    "app.marts",
+    "app.landing",
+    "app.connectors",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core is infrastructure and must not depend on business layers"
+type = "forbidden"
+source_modules = ["app.core"]
+forbidden_modules = [
+    "app.connectors",
+    "app.landing",
+    "app.canonical",
+    "app.analytics",
+    "app.marts",
+    "app.tools",
+    "app.ai",
+    "app.reports",
+    "app.scheduler",
+    "app.telegram",
+    "app.api",
+]
