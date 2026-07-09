@@ -8,6 +8,23 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/app
+      REDIS_URL: redis://localhost:6379/0
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +49,10 @@ jobs:
         run: mypy
 
       - name: import-linter (architecture boundaries)
-        run: lint-imports
+        run: python scripts/lint_imports.py
+
+      - name: Apply migrations
+        run: python scripts/alembic_cli.py upgrade head
 
       - name: pytest
         run: pytest

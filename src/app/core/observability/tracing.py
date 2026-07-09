@@ -7,6 +7,6 @@ stable from the start.
 from __future__ import annotations
 
 
-def setup_tracing(service_name: str) -> None:  # noqa: D401 - stub
-    """No-op in S1. Real OpenTelemetry setup lands in a later stage."""
+def setup_tracing(service_name: str) -> None:
+    """Set up tracing. No-op in S1; real OpenTelemetry setup lands later."""
     return None

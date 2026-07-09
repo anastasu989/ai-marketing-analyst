@@ -2,6 +2,7 @@
 COMPOSE := docker compose -f docker/compose.dev.yaml
 
 .PHONY: help install lint format types imports test check dev up down logs \
+        migrate migrate-down revision \
         run-api run-worker run-scheduler run-telegram
 
 help: ## Show this help
@@ -20,11 +21,20 @@ format: ## Ruff auto-format
 types: ## mypy static type check
 	mypy
 
-imports: ## import-linter architecture boundary check
-	lint-imports
+imports: ## import-linter architecture boundary check (cross-platform)
+	python scripts/lint_imports.py
 
 test: ## Run tests with coverage
 	pytest
+
+migrate: ## Apply DB migrations (alembic upgrade head)
+	python scripts/alembic_cli.py upgrade head
+
+migrate-down: ## Roll back the last migration
+	python scripts/alembic_cli.py downgrade -1
+
+revision: ## Create a new migration (usage: make revision m="add tenant table")
+	python scripts/alembic_cli.py revision --autogenerate -m "$(m)"
 
 check: lint types imports test ## Run all quality gates (as CI does)
 

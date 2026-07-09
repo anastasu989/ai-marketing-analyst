@@ -65,10 +65,24 @@ def test_healthz(api_client: TestClient) -> None:
     assert resp.json() == {"status": "ok"}
 
 
-def test_readyz(api_client: TestClient) -> None:
+def test_readyz_ready(api_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.main_api._check_db", lambda: True)
+    monkeypatch.setattr("app.main_api.redis_ping", lambda: True)
     resp = api_client.get("/readyz")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ready"
+
+
+def test_readyz_not_ready_when_dependency_down(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main_api._check_db", lambda: False)
+    monkeypatch.setattr("app.main_api.redis_ping", lambda: True)
+    resp = api_client.get("/readyz")
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["status"] == "not_ready"
+    assert body["checks"]["db"] is False
 
 
 def test_trace_id_roundtrips_via_header(api_client: TestClient) -> None:

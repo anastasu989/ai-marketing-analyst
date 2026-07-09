@@ -1,21 +1,24 @@
 """API process entrypoint (FastAPI).
 
-S1 scope: the app starts, assigns a ``trace_id`` per request, and exposes
-liveness/readiness probes. Dependency checks in ``/readyz`` are stubbed until
-S2 (DB/Redis are wired there).
+Assigns a ``trace_id`` per request and exposes liveness/readiness probes.
+``/readyz`` checks DB and Redis connectivity (S2); it returns 503 if any
+dependency is unavailable.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app import __version__
+from app.core.cache import ping as redis_ping
 from app.core.config import get_settings
 from app.core.config.constants import REQUEST_ID_HEADER
+from app.core.db import get_engine
 from app.core.observability import (
     configure_logging,
     get_logger,
@@ -64,10 +67,26 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/readyz", tags=["health"])
-async def readyz() -> dict[str, object]:
-    """Readiness probe.
+def _check_db() -> bool:
+    """Return True if the database answers a trivial query."""
+    try:
+        with get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
 
-    S1 stub: always ready. From S2 this checks DB and Redis connectivity.
+
+@app.get("/readyz", tags=["health"])
+def readyz() -> Response:
+    """Readiness probe: checks DB and Redis connectivity.
+
+    Sync ``def`` so FastAPI runs it in a threadpool (the checks are blocking).
+    Returns 503 if any dependency is unavailable.
     """
-    return {"status": "ready", "checks": {}}
+    checks = {"db": _check_db(), "redis": redis_ping()}
+    ready = all(checks.values())
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"status": "ready" if ready else "not_ready", "checks": checks},
+    )
