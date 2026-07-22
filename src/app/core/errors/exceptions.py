@@ -33,6 +33,20 @@ class ValidationError(AppError):
     http_status = 422
 
 
+class UnauthorizedError(AppError):
+    """Missing or invalid credentials (e.g. Admin API bearer token)."""
+
+    code = "unauthorized"
+    http_status = 401
+
+
+class ForbiddenError(AppError):
+    """Authenticated but not allowed to perform the action."""
+
+    code = "forbidden"
+    http_status = 403
+
+
 class NotFoundError(AppError):
     code = "not_found"
     http_status = 404

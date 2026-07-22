@@ -23,7 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.db.engine import get_engine
-from app.core.tenancy import require_tenant
+from app.core.tenancy import require_tenant, tenant_context
 
 
 @lru_cache(maxsize=1)
@@ -52,13 +52,8 @@ def session_scope() -> Iterator[Session]:
 
 
 @contextmanager
-def tenant_session_scope() -> Iterator[Session]:
-    """A tenant-scoped transactional session.
-
-    Sets ``app.tenant_id`` for RLS from the current tenant context. Raises
-    :class:`~app.core.errors.TenantMissingError` (fail-closed) if no tenant is
-    bound, so a forgotten tenant context can never widen data access.
-    """
+def _bound_session() -> Iterator[Session]:
+    """Open a session, set the RLS GUC from the active tenant, fail-closed."""
     tenant_id = require_tenant()
     session = get_session_factory()()
     try:
@@ -73,3 +68,21 @@ def tenant_session_scope() -> Iterator[Session]:
         raise
     finally:
         session.close()
+
+
+@contextmanager
+def tenant_session_scope(tenant_id: str | None = None) -> Iterator[Session]:
+    """A tenant-scoped transactional session.
+
+    If ``tenant_id`` is provided it becomes the active tenant for the duration
+    (context var + RLS GUC ``app.tenant_id``); otherwise the ambient tenant
+    context is used. Raises :class:`~app.core.errors.TenantMissingError`
+    (fail-closed) if no tenant is bound, so a forgotten tenant context can never
+    widen data access.
+    """
+    if tenant_id is not None:
+        with tenant_context(tenant_id), _bound_session() as session:
+            yield session
+    else:
+        with _bound_session() as session:
+            yield session

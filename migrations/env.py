@@ -7,6 +7,7 @@ so that ``--autogenerate`` sees them (from S3 onwards).
 
 from __future__ import annotations
 
+import importlib
 from logging.config import fileConfig
 
 from alembic import context
@@ -24,9 +25,10 @@ if config.config_file_name is not None:
 # Inject the URL from application settings.
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 
-# Metadata for 'autogenerate'. Import domain model modules here as they are added
-# (S3+) so their tables register on Base.metadata, e.g.:
-#     from app.canonical import models  (registers tables on Base.metadata)
+# Register all domain models on Base.metadata (side-effect import) so that
+# --autogenerate sees the current schema. Done via import_module to avoid an
+# unused-import lint warning.
+importlib.import_module("app.canonical.models")
 target_metadata = Base.metadata
 
 

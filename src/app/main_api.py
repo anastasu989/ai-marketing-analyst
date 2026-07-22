@@ -15,13 +15,17 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app import __version__
+from app.api.routers.tenants import router as tenants_router
+from app.api.routers.users import router as users_router
 from app.core.cache import ping as redis_ping
 from app.core.config import get_settings
 from app.core.config.constants import REQUEST_ID_HEADER
 from app.core.db import get_engine
+from app.core.errors import AppError
 from app.core.observability import (
     configure_logging,
     get_logger,
+    get_trace_id,
     new_trace_id,
     set_trace_id,
 )
@@ -43,6 +47,27 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="AI Marketing Analyst", version=__version__, lifespan=lifespan)
+
+app.include_router(tenants_router)
+app.include_router(users_router)
+
+
+@app.exception_handler(AppError)
+async def _app_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Render AppError as the RFC 7807-style envelope from TD-05 §5.1.2."""
+    if not isinstance(exc, AppError):  # pragma: no cover - registered for AppError
+        raise exc
+    return JSONResponse(
+        status_code=exc.http_status,
+        content={
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+                "details": exc.details,
+                "trace_id": get_trace_id(),
+            }
+        },
+    )
 
 
 @app.middleware("http")

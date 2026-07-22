@@ -16,6 +16,7 @@ x-app-build: &app-build
     DATABASE_URL: postgresql+psycopg://app:app@postgres:5432/app
     REDIS_URL: redis://redis:6379/0
     OBJECT_STORAGE_ENDPOINT: http://minio:9000
+    ADMIN_API_TOKEN: dev-admin-token
   depends_on:
     postgres:
       condition: service_healthy

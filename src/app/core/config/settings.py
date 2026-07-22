@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # --- API ----------------------------------------------------------------
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
+    # Bearer token guarding the Admin API. When unset, the Admin API is closed.
+    admin_api_token: str | None = Field(default=None)
 
     # --- Placeholders for later stages (declared, not used in S1) -----------
     database_url: str = Field(

@@ -7,8 +7,8 @@ numbers).
 
 > This repository is being built strictly per the frozen architecture
 > (**Architecture v1.0 Final**) and the staged plan (**TD-09**). Current stage:
-> **S2 — core infrastructure** (DB + migrations, tenancy + RLS wiring, queue,
-> cache, secrets, errors). Domain tables and business logic land from S3.
+> **S3 — multi-tenancy & base entities** (tenant / app_user / data_source /
+> link_token, Row Level Security, repository layer + tenant guard, Admin API).
 
 ## Requirements
 
